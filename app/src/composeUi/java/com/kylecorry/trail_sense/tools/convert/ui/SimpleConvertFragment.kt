@@ -2,40 +2,35 @@ package com.kylecorry.trail_sense.tools.convert.ui
 
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Rect
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.AttrRes
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,31 +39,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.google.android.material.R as MaterialR
@@ -87,12 +67,11 @@ abstract class SimpleConvertFragment<T>(private val defaultFrom: T, private val 
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                TrailSenseConvertTheme { textColorPrimary, textColorSecondary ->
+                TrailSenseConvertTheme { textColorSecondary ->
                     SimpleConvertScreen(
                         unitNames = units.map { getUnitName(it) },
                         initialFromIndex = units.indexOf(defaultFrom).coerceAtLeast(0),
                         initialToIndex = units.indexOf(defaultTo).coerceAtLeast(0),
-                        textColorPrimary = textColorPrimary,
                         textColorSecondary = textColorSecondary,
                         onConvert = { amountText, fromIndex, toIndex ->
                             convert(
@@ -149,7 +128,7 @@ private fun resolveThemeColor(
 
 @Composable
 private fun TrailSenseConvertTheme(
-    content: @Composable (textColorPrimary: Color, textColorSecondary: Color) -> Unit
+    content: @Composable (textColorSecondary: Color) -> Unit
 ) {
     val context = LocalContext.current
     val isNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -193,14 +172,11 @@ private fun TrailSenseConvertTheme(
             surfaceContainerHighest = resolveThemeColor(context, MaterialR.attr.colorSurfaceContainerHighest, defaults.surfaceContainerHighest),
         )
     }
-    val textColorPrimary = remember(context.theme, colorScheme) {
-        resolveThemeColor(context, android.R.attr.textColorPrimary, colorScheme.onSurface)
-    }
     val textColorSecondary = remember(context.theme, colorScheme) {
         resolveThemeColor(context, android.R.attr.textColorSecondary, colorScheme.onSurfaceVariant)
     }
     MaterialTheme(colorScheme = colorScheme) {
-        content(textColorPrimary, textColorSecondary)
+        content(textColorSecondary)
     }
 }
 
@@ -209,7 +185,6 @@ private fun SimpleConvertScreen(
     unitNames: List<String>,
     initialFromIndex: Int,
     initialToIndex: Int,
-    textColorPrimary: Color,
     textColorSecondary: Color,
     onConvert: (amountText: String, fromIndex: Int, toIndex: Int) -> String
 ) {
@@ -222,18 +197,12 @@ private fun SimpleConvertScreen(
         onConvert(amountText, fromIndex, toIndex)
     }
 
-    val labelStyle = MaterialTheme.typography.bodyMedium.copy(
-        lineHeight = 19.sp,
-        platformStyle = PlatformTextStyle(includeFontPadding = true)
-    )
-    val resultStyle = MaterialTheme.typography.displayLarge.copy(
-        platformStyle = PlatformTextStyle(includeFontPadding = true)
-    )
-
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
     ) {
-        Spacer(modifier = Modifier.height(37.5.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
         OutlinedTextField(
             state = amountState,
@@ -243,79 +212,46 @@ private fun SimpleConvertScreen(
                 keyboardType = KeyboardType.Decimal,
                 imeAction = ImeAction.None
             ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+            modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = stringResource(R.string.distance_from),
-            style = labelStyle,
-            color = textColorSecondary,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         UnitDropdown(
+            label = stringResource(R.string.distance_from),
             selectedIndex = fromIndex,
             unitNames = unitNames,
-            textColor = textColorPrimary,
-            arrowColor = textColorSecondary,
-            popupBackgroundColor = MaterialTheme.colorScheme.surface,
             onSelected = { fromIndex = it }
         )
 
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = stringResource(R.string.distance_to),
-                    style = labelStyle,
-                    color = textColorSecondary,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                UnitDropdown(
-                    selectedIndex = toIndex,
-                    unitNames = unitNames,
-                    textColor = textColorPrimary,
-                    arrowColor = textColorSecondary,
-                    popupBackgroundColor = MaterialTheme.colorScheme.surface,
-                    onSelected = { toIndex = it }
-                )
-            }
-
-            IconButton(
-                onClick = {
-                    val previousFrom = fromIndex
-                    fromIndex = toIndex
-                    toIndex = previousFrom
-                },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .size(width = 48.dp, height = 44.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_import_export),
-                    contentDescription = null,
-                    tint = textColorSecondary
-                )
-            }
+        IconButton(
+            onClick = {
+                val previousFrom = fromIndex
+                fromIndex = toIndex
+                toIndex = previousFrom
+            },
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_import_export),
+                contentDescription = null,
+                tint = textColorSecondary
+            )
         }
 
-        Spacer(modifier = Modifier.height(30.dp))
+        UnitDropdown(
+            label = stringResource(R.string.distance_to),
+            selectedIndex = toIndex,
+            unitNames = unitNames,
+            onSelected = { toIndex = it }
+        )
+
+        Spacer(modifier = Modifier.height(32.dp))
 
         Text(
             text = result,
-            style = resultStyle,
-            color = textColorSecondary,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            style = MaterialTheme.typography.displayLarge,
+            color = textColorSecondary
         )
     }
 }
@@ -416,131 +352,49 @@ internal fun sanitizeInsertedSignedDecimal(
     return result.toString()
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UnitDropdown(
+    label: String,
     selectedIndex: Int,
     unitNames: List<String>,
-    textColor: Color,
-    arrowColor: Color,
-    popupBackgroundColor: Color,
     onSelected: (Int) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var anchorWidthPx by remember { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    val rootView = LocalView.current
 
-    val itemTextStyle = MaterialTheme.typography.bodyMedium.copy(
-        lineHeight = 19.sp,
-        platformStyle = PlatformTextStyle(includeFontPadding = true)
-    )
-
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Box(
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        OutlinedTextField(
+            value = unitNames[selectedIndex],
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label) },
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+            },
+            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
             modifier = Modifier
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth()
-                .onGloballyPositioned { coordinates ->
-                    anchorWidthPx = coordinates.size.width
-                }
-                .clickable(role = Role.DropdownList) { expanded = true }
-                .drawBehind {
-                    val arrowWidth = 10.dp.toPx()
-                    val arrowHeight = 5.dp.toPx()
-                    val rightMargin = 20.dp.toPx()
-                    val cx = size.width - rightMargin - arrowWidth / 2f
-                    val cy = size.height / 2f
-                    val path = Path().apply {
-                        moveTo(cx - arrowWidth / 2f, cy - arrowHeight / 2f)
-                        lineTo(cx + arrowWidth / 2f, cy - arrowHeight / 2f)
-                        lineTo(cx, cy + arrowHeight / 2f)
-                        close()
-                    }
-                    drawPath(path = path, color = arrowColor)
-                }
-                .padding(start = 16.dp, top = 16.dp, end = 40.dp, bottom = 16.dp)
+        )
+
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
         ) {
-            Text(
-                text = unitNames[selectedIndex],
-                style = itemTextStyle,
-                color = textColor
-            )
-        }
-
-        if (expanded) {
-            val popupWidthDp = with(density) {
-                (anchorWidthPx.toDp() - 48.dp).coerceAtLeast(160.dp)
-            }
-            val visibleFrame = remember { Rect() }
-            rootView.getWindowVisibleDisplayFrame(visibleFrame)
-            val maxPopupHeightDp = with(density) {
-                val frameHeight = visibleFrame.height().takeIf { it > 0 }
-                    ?: rootView.rootView.height
-                (frameHeight - 16.dp.roundToPx()).coerceAtLeast(200.dp.roundToPx()).toDp()
-            }
-            val scrollState = rememberScrollState()
-            val positionProvider = remember {
-                object : PopupPositionProvider {
-                    override fun calculatePosition(
-                        anchorBounds: IntRect,
-                        windowSize: IntSize,
-                        layoutDirection: LayoutDirection,
-                        popupContentSize: IntSize
-                    ): IntOffset {
-                        val y = if (anchorBounds.top + popupContentSize.height <= windowSize.height) {
-                            anchorBounds.top
-                        } else {
-                            (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-                        }
-                        return IntOffset(x = anchorBounds.left, y = y)
-                    }
-                }
-            }
-
-            LaunchedEffect(expanded, selectedIndex) {
-                if (scrollState.maxValue > 0 && selectedIndex > 0) {
-                    val itemHeightPx = with(density) { 51.dp.roundToPx() }
-                    val targetScroll = (selectedIndex * itemHeightPx).coerceAtMost(scrollState.maxValue)
-                    scrollState.scrollTo(targetScroll)
-                }
-            }
-
-            Popup(
-                popupPositionProvider = positionProvider,
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = true)
-            ) {
-                Surface(
-                    color = popupBackgroundColor,
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .width(popupWidthDp)
-                        .heightIn(max = maxPopupHeightDp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(scrollState)
-                    ) {
-                        for ((index, name) in unitNames.withIndex()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onSelected(index)
-                                        expanded = false
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Text(
-                                    text = name,
-                                    style = itemTextStyle,
-                                    color = textColor
-                                )
-                            }
-                        }
-                    }
-                }
+            for ((index, name) in unitNames.withIndex()) {
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    onClick = {
+                        onSelected(index)
+                        expanded = false
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                )
             }
         }
     }
